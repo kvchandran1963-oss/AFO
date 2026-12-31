@@ -805,6 +805,16 @@ public sealed class TenantDbContext : DbContext
             b.Property(x => x.QuantityPerKit).HasPrecision(18, 4);
             b.HasQueryFilter(x => !x.IsDeleted);
         });
+
+        // Use ascii_bin on Guid columns so EF migrations succeed on both MySQL 8 and TiDB Cloud
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            foreach (var prop in entityType.GetProperties())
+            {
+                if (prop.ClrType == typeof(Guid) || prop.ClrType == typeof(Guid?))
+                    prop.SetCollation("ascii_bin");
+            }
+        }
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
