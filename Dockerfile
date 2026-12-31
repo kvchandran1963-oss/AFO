@@ -3,7 +3,7 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
 # Copy solution and project files first for Docker layer caching
-COPY Ofa.sln ./
+COPY Ofa.sln Directory.Build.props ./
 COPY src/Ofa.Domain/Ofa.Domain.csproj src/Ofa.Domain/
 COPY src/Ofa.Common/Ofa.Common.csproj src/Ofa.Common/
 COPY src/Ofa.Application/Ofa.Application.csproj src/Ofa.Application/
