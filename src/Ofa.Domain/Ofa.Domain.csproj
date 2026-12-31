@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Ofa.Domain</RootNamespace>
+  </PropertyGroup>
+</Project>

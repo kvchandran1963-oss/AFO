@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Ofa.Application</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Ofa.Domain\Ofa.Domain.csproj" />
+    <ProjectReference Include="..\Ofa.Common\Ofa.Common.csproj" />
+  </ItemGroup>
+</Project>
