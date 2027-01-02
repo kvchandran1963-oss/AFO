@@ -111,6 +111,22 @@ public static class DatabaseSchemaMigrator
         await EnsureColumnAsync(db, "ClinicConsultations", "DispensedBy", "varchar(120) NULL", ct);
         await EnsureColumnAsync(db, "ClinicConsultations", "DispensedAtUtc", "datetime(6) NULL", ct);
         await EnsureColumnAsync(db, "ClinicLabOrders", "PerformedBy", "varchar(120) NULL", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "ItemScope", "varchar(30) NOT NULL DEFAULT 'All'", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "AllocatedCategoryIds", "varchar(500) NULL", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "AllocatedBrandIds", "varchar(500) NULL", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "AllocatedSupplierIds", "varchar(500) NULL", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "AllocatedAreaIds", "varchar(500) NULL", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "AllocatedRouteIds", "varchar(500) NULL", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "DefaultSalesDocTypeId", "bigint NULL", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "DefaultOrderDocTypeId", "bigint NULL", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "DefaultReturnDocTypeId", "bigint NULL", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "DefaultReceiptDocTypeId", "bigint NULL", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "AssignedUserId", "bigint NULL", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "CanViewPurchaseRate", "tinyint(1) NOT NULL DEFAULT 0", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "MaxDiscountPercent", "decimal(18,2) NOT NULL DEFAULT 100.00", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "Platform", "varchar(30) NULL", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "AppVersion", "varchar(30) NULL", ct);
+        await EnsureColumnAsync(db, "PosTerminalDevices", "LastSyncAtUtc", "datetime(6) NULL", ct);
 
         var clinicDdl = new[]
         {
@@ -231,6 +247,38 @@ public static class DatabaseSchemaMigrator
               `ResultFlag` varchar(20) NOT NULL,
               `TechnicianRemarks` varchar(300) NULL,
               `TestedAtUtc` datetime(6) NULL,
+              `CreatedAtUtc` datetime(6) NOT NULL,
+              `UpdatedAtUtc` datetime(6) NULL,
+              `IsDeleted` tinyint(1) NOT NULL DEFAULT 0,
+              PRIMARY KEY (`Id`)
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS `MobileLocationLogs` (
+              `Id` bigint NOT NULL AUTO_INCREMENT,
+              `DeviceNumber` varchar(80) NOT NULL,
+              `UserId` bigint NOT NULL,
+              `Latitude` double NOT NULL,
+              `Longitude` double NOT NULL,
+              `ActivityType` varchar(30) NOT NULL,
+              `CustomerId` bigint NULL,
+              `ReferenceNumber` varchar(80) NULL,
+              `Notes` varchar(300) NULL,
+              `BatteryPercent` int NULL,
+              `CapturedAtUtc` datetime(6) NOT NULL,
+              `CreatedAtUtc` datetime(6) NOT NULL,
+              `UpdatedAtUtc` datetime(6) NULL,
+              `IsDeleted` tinyint(1) NOT NULL DEFAULT 0,
+              PRIMARY KEY (`Id`)
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS `MobileIdempotencyRecords` (
+              `Id` bigint NOT NULL AUTO_INCREMENT,
+              `ClientOfflineId` varchar(100) NOT NULL,
+              `EntityKind` varchar(30) NOT NULL,
+              `CreatedEntityId` bigint NOT NULL,
+              `CreatedDocumentNumber` varchar(80) NOT NULL,
               `CreatedAtUtc` datetime(6) NOT NULL,
               `UpdatedAtUtc` datetime(6) NULL,
               `IsDeleted` tinyint(1) NOT NULL DEFAULT 0,

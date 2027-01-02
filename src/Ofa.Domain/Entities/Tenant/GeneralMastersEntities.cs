@@ -144,7 +144,45 @@ public sealed class PosTerminalDevice : BaseEntity
     public string RateTier { get; set; } = "SalesRate";
     public string CustomerScope { get; set; } = "All"; // All | Own | Allocated
     public string BrandScope { get; set; } = "All"; // All | Allocated
+    public string ItemScope { get; set; } = "All"; // All | ByCategory | ByBrand | BySupplier
+    public string? AllocatedCategoryIds { get; set; }
+    public string? AllocatedBrandIds { get; set; }
+    public string? AllocatedSupplierIds { get; set; }
+    public string? AllocatedAreaIds { get; set; }
+    public string? AllocatedRouteIds { get; set; }
+    public long? DefaultSalesDocTypeId { get; set; }
+    public long? DefaultOrderDocTypeId { get; set; }
+    public long? DefaultReturnDocTypeId { get; set; }
+    public long? DefaultReceiptDocTypeId { get; set; }
+    public long? AssignedUserId { get; set; }
+    public bool CanViewPurchaseRate { get; set; } = false;
+    public decimal MaxDiscountPercent { get; set; } = 100m;
+    public string? Platform { get; set; }
+    public string? AppVersion { get; set; }
+    public DateTime? LastSyncAtUtc { get; set; }
     public bool IsActive { get; set; } = true;
+}
+
+public sealed class MobileLocationLog : BaseEntity
+{
+    public string DeviceNumber { get; set; } = string.Empty;
+    public long UserId { get; set; }
+    public double Latitude { get; set; }
+    public double Longitude { get; set; }
+    public string ActivityType { get; set; } = "Travel"; // Travel | Visit | Sale | Return | Receipt | DayStart | DayEnd | NoSale
+    public long? CustomerId { get; set; }
+    public string? ReferenceNumber { get; set; }
+    public string? Notes { get; set; }
+    public int? BatteryPercent { get; set; }
+    public DateTime CapturedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public sealed class MobileIdempotencyRecord : BaseEntity
+{
+    public string ClientOfflineId { get; set; } = string.Empty;
+    public string EntityKind { get; set; } = string.Empty; // Customer | Order | Sale | Receipt
+    public long CreatedEntityId { get; set; }
+    public string CreatedDocumentNumber { get; set; } = string.Empty;
 }
 
 public sealed class PrinterConfig : BaseEntity

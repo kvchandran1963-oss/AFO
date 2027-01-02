@@ -147,6 +147,10 @@ public sealed class TenantDbContext : DbContext
     public DbSet<ClinicTestCatalog> ClinicTestsCatalog => Set<ClinicTestCatalog>();
     public DbSet<ClinicLabOrder> ClinicLabOrders => Set<ClinicLabOrder>();
 
+    // Mobile Field Sales / Van POS Tracking & Idempotency
+    public DbSet<MobileLocationLog> MobileLocationLogs => Set<MobileLocationLog>();
+    public DbSet<MobileIdempotencyRecord> MobileIdempotencyRecords => Set<MobileIdempotencyRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
