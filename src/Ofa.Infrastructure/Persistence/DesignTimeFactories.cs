@@ -99,6 +99,18 @@ public static class DatabaseSchemaMigrator
         await EnsureColumnAsync(db, "SalesInvoiceLines", "ExtraDetails", "varchar(250) NULL", ct);
         await EnsureColumnAsync(db, "PurchaseInvoiceLines", "SerialOrChassisNo", "varchar(120) NULL", ct);
         await EnsureColumnAsync(db, "PurchaseInvoiceLines", "ExtraDetails", "varchar(250) NULL", ct);
+        await EnsureColumnAsync(db, "ClinicDoctors", "RegistrationFee", "decimal(18,2) NOT NULL DEFAULT 50.00", ct);
+        await EnsureColumnAsync(db, "ClinicDoctors", "WorkingDays", "varchar(80) NOT NULL DEFAULT 'Mon,Tue,Wed,Thu,Fri,Sat'", ct);
+        await EnsureColumnAsync(db, "ClinicDoctors", "StartTime", "varchar(10) NOT NULL DEFAULT '09:00'", ct);
+        await EnsureColumnAsync(db, "ClinicDoctors", "EndTime", "varchar(10) NOT NULL DEFAULT '17:00'", ct);
+        await EnsureColumnAsync(db, "ClinicDoctors", "SlotMinutes", "int NOT NULL DEFAULT 15", ct);
+        await EnsureColumnAsync(db, "ClinicConsultations", "ExaminationFindings", "varchar(500) NULL", ct);
+        await EnsureColumnAsync(db, "ClinicConsultations", "Advice", "varchar(500) NULL", ct);
+        await EnsureColumnAsync(db, "ClinicConsultations", "ReferralNote", "varchar(300) NULL", ct);
+        await EnsureColumnAsync(db, "ClinicConsultations", "RegistrationFee", "decimal(18,2) NOT NULL DEFAULT 0.00", ct);
+        await EnsureColumnAsync(db, "ClinicConsultations", "DispensedBy", "varchar(120) NULL", ct);
+        await EnsureColumnAsync(db, "ClinicConsultations", "DispensedAtUtc", "datetime(6) NULL", ct);
+        await EnsureColumnAsync(db, "ClinicLabOrders", "PerformedBy", "varchar(120) NULL", ct);
 
         var clinicDdl = new[]
         {

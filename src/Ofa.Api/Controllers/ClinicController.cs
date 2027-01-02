@@ -17,16 +17,21 @@ public sealed record SaveConsultationRequest(
     DateOnly VisitDate,
     string? VitalsJson,
     string? ChiefComplaint,
+    string? ExaminationFindings,
     string? Diagnosis,
     string? DoctorNotes,
+    string? Advice,
+    string? ReferralNote,
     DateOnly? FollowUpDate,
+    decimal RegistrationFee,
+    string? DispensedBy,
     List<PrescriptionInput> Prescriptions,
     List<long> TestCatalogIds);
 
 public sealed record PrescriptionInput(long? ItemId, string MedicineName, string? Dosage, string Frequency, int DurationDays, decimal Quantity, string? Instructions);
 public sealed record RescheduleAppointmentRequest(DateOnly AppointmentDate, string SlotTime, long? DoctorId, string? Notes);
-public sealed record UpdateLabResultRequest(string Status, string? ResultValue, string ResultFlag, string? TechnicianRemarks);
-public sealed record BillConsultationRequest(string PaymentMode = "Cash", decimal? ConsultationFeeOverride = null);
+public sealed record UpdateLabResultRequest(string Status, string? ResultValue, string ResultFlag, string? TechnicianRemarks, string? PerformedBy = null);
+public sealed record BillConsultationRequest(string PaymentMode = "Cash", decimal? ConsultationFeeOverride = null, decimal? RegistrationFeeOverride = null, string? DispensedBy = null);
 
 [ApiController]
 [Route("api/clinic")]
@@ -61,10 +66,39 @@ public sealed class ClinicController : ControllerBase
         entity.Name = req.Name.Trim();
         entity.Specialization = req.Specialization.Trim();
         entity.ConsultationFee = req.ConsultationFee;
+        entity.RegistrationFee = req.RegistrationFee;
+        entity.WorkingDays = string.IsNullOrWhiteSpace(req.WorkingDays) ? "Mon,Tue,Wed,Thu,Fri,Sat" : req.WorkingDays.Trim();
+        entity.StartTime = string.IsNullOrWhiteSpace(req.StartTime) ? "09:00" : req.StartTime.Trim();
+        entity.EndTime = string.IsNullOrWhiteSpace(req.EndTime) ? "17:00" : req.EndTime.Trim();
+        entity.SlotMinutes = req.SlotMinutes > 0 ? req.SlotMinutes : 15;
         entity.Phone = req.Phone?.Trim();
         entity.IsActive = req.IsActive;
         await _db.SaveChangesAsync(ct);
         return Ok(ApiResponse<ClinicDoctor>.Ok(entity, "Doctor saved."));
+    }
+
+    [HttpGet("doctors/{id:long}/slots")]
+    public async Task<ActionResult<ApiResponse<object>>> GetDoctorSlots(long id, [FromQuery] DateOnly date, CancellationToken ct)
+    {
+        var doc = await _db.ClinicDoctors.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, ct)
+            ?? throw new InvalidOperationException("Doctor not found.");
+        var booked = await _db.ClinicAppointments.AsNoTracking()
+            .Where(a => a.DoctorId == id && a.AppointmentDate == date && a.Status != "Cancelled")
+            .Select(a => a.SlotTime)
+            .ToListAsync(ct);
+        var bookedSet = new HashSet<string>(booked, StringComparer.OrdinalIgnoreCase);
+
+        if (!TimeOnly.TryParse(doc.StartTime, out var start)) start = new TimeOnly(9, 0);
+        if (!TimeOnly.TryParse(doc.EndTime, out var end)) end = new TimeOnly(17, 0);
+        var step = Math.Max(5, Math.Min(120, doc.SlotMinutes));
+
+        var slots = new List<object>();
+        for (var cur = start; cur < end; cur = cur.AddMinutes(step))
+        {
+            var label = cur.ToString("HH:mm");
+            slots.Add(new { time = label, isBooked = bookedSet.Contains(label) });
+        }
+        return Ok(ApiResponse<object>.Ok(slots));
     }
 
     // ---------------- PATIENTS & HISTORY ----------------
@@ -197,9 +231,15 @@ public sealed class ClinicController : ControllerBase
             VisitDate = req.VisitDate,
             VitalsJson = req.VitalsJson,
             ChiefComplaint = req.ChiefComplaint?.Trim(),
+            ExaminationFindings = req.ExaminationFindings?.Trim(),
             Diagnosis = req.Diagnosis?.Trim(),
             DoctorNotes = req.DoctorNotes?.Trim(),
-            FollowUpDate = req.FollowUpDate
+            Advice = req.Advice?.Trim(),
+            ReferralNote = req.ReferralNote?.Trim(),
+            FollowUpDate = req.FollowUpDate,
+            RegistrationFee = req.RegistrationFee,
+            DispensedBy = req.DispensedBy?.Trim(),
+            DispensedAtUtc = !string.IsNullOrWhiteSpace(req.DispensedBy) ? DateTime.UtcNow : null
         };
         _db.ClinicConsultations.Add(consult);
         await _db.SaveChangesAsync(ct);
@@ -294,7 +334,12 @@ public sealed class ClinicController : ControllerBase
             }
         }
 
-        var fee = req.ConsultationFeeOverride ?? doctor?.ConsultationFee ?? 300m;
+        var fee = (req.ConsultationFeeOverride ?? doctor?.ConsultationFee ?? 300m) + (req.RegistrationFeeOverride ?? consult.RegistrationFee);
+        if (!string.IsNullOrWhiteSpace(req.DispensedBy))
+        {
+            consult.DispensedBy = req.DispensedBy.Trim();
+            consult.DispensedAtUtc = DateTime.UtcNow;
+        }
         if (lines.Count == 0)
         {
             var fallbackItem = await _db.Items.AsNoTracking().FirstOrDefaultAsync(ct)
@@ -355,6 +400,7 @@ public sealed class ClinicController : ControllerBase
         order.ResultValue = req.ResultValue;
         order.ResultFlag = req.ResultFlag;
         order.TechnicianRemarks = req.TechnicianRemarks;
+        if (!string.IsNullOrWhiteSpace(req.PerformedBy)) order.PerformedBy = req.PerformedBy.Trim();
         if (req.Status == "Completed") order.TestedAtUtc = DateTime.UtcNow;
         await _db.SaveChangesAsync(ct);
         return Ok(ApiResponse<ClinicLabOrder>.Ok(order, "Lab result updated."));

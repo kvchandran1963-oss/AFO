@@ -8,6 +8,11 @@ public sealed class ClinicDoctor : BaseEntity
     public string Name { get; set; } = string.Empty;
     public string Specialization { get; set; } = "General Physician";
     public decimal ConsultationFee { get; set; } = 300m;
+    public decimal RegistrationFee { get; set; } = 50m;
+    public string WorkingDays { get; set; } = "Mon,Tue,Wed,Thu,Fri,Sat";
+    public string StartTime { get; set; } = "09:00";
+    public string EndTime { get; set; } = "17:00";
+    public int SlotMinutes { get; set; } = 15;
     public string? Phone { get; set; }
     public bool IsActive { get; set; } = true;
 }
@@ -46,9 +51,15 @@ public sealed class ClinicConsultation : BaseEntity
     public DateOnly VisitDate { get; set; }
     public string? VitalsJson { get; set; }
     public string? ChiefComplaint { get; set; }
+    public string? ExaminationFindings { get; set; }
     public string? Diagnosis { get; set; }
     public string? DoctorNotes { get; set; }
+    public string? Advice { get; set; }
+    public string? ReferralNote { get; set; }
     public DateOnly? FollowUpDate { get; set; }
+    public decimal RegistrationFee { get; set; }
+    public string? DispensedBy { get; set; }
+    public DateTime? DispensedAtUtc { get; set; }
     public long? BilledInvoiceId { get; set; }
 }
 
@@ -87,5 +98,6 @@ public sealed class ClinicLabOrder : BaseEntity
     public string? ResultValue { get; set; }
     public string ResultFlag { get; set; } = "Normal"; // Normal | High | Low
     public string? TechnicianRemarks { get; set; }
+    public string? PerformedBy { get; set; }
     public DateTime? TestedAtUtc { get; set; }
 }
