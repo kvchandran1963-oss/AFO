@@ -65,7 +65,8 @@ public sealed record UpsertItemRequest(
     string? WarrantyPeriod,
     string? Description,
     bool IsActive,
-    bool TriggerBranchSync);
+    bool TriggerBranchSync,
+    string? ProfileAttributesJson = null);
 
 public sealed record ItemGodownOpeningInput(long GodownId, decimal OpeningQuantity, decimal UnitCost, decimal Mrp, decimal SalesRate, string? BatchNo = null, DateOnly? ExpiryDate = null);
 public sealed record ItemQtyPriceSlabInput(string SlabType, decimal MinQuantity, decimal MaxQuantity, decimal Rate, decimal DiscountPercent);
@@ -303,6 +304,7 @@ public sealed partial class MastersController : ControllerBase
         item.MaxStockLevel = request.MaxStockLevel;
         item.WarrantyPeriod = request.WarrantyPeriod?.Trim();
         item.Description = request.Description?.Trim();
+        item.ProfileAttributesJson = request.ProfileAttributesJson;
         item.IsActive = request.IsActive;
 
         await _db.SaveChangesAsync(ct);
@@ -1342,6 +1344,7 @@ public sealed partial class MastersController : ControllerBase
         entity.Code = itemType.Code.Trim().ToUpperInvariant();
         entity.Name = itemType.Name.Trim();
         entity.TrackInventory = itemType.TrackInventory;
+        entity.ProfileKind = string.IsNullOrWhiteSpace(itemType.ProfileKind) ? "Standard" : itemType.ProfileKind.Trim();
         entity.IsActive = itemType.IsActive;
         await _db.SaveChangesAsync(ct);
         return Ok(ApiResponse<ItemType>.Ok(entity, "Item Type saved."));

@@ -162,7 +162,9 @@ public sealed record SalesLineInput(
     decimal Length = 0m,
     decimal Width = 0m,
     decimal PieceCount = 1m,
-    decimal DiscountAmount = 0m);
+    decimal DiscountAmount = 0m,
+    string? SerialOrChassisNo = null,
+    string? ExtraDetails = null);
 
 public sealed record SalesAdditionalLedgerInput(long LedgerId, string LedgerName, decimal ServiceAmount, decimal GstPercent, decimal GstAmount, decimal TotalAmount);
 
@@ -239,7 +241,9 @@ public sealed record PurchaseLineInput(
     decimal SalesRate,
     decimal DiscountPercent,
     decimal MarginPercent = 0m,
-    decimal DiscountAmount = 0m);
+    decimal DiscountAmount = 0m,
+    string? SerialOrChassisNo = null,
+    string? ExtraDetails = null);
 
 public sealed record CreatePurchaseRequest(
     long BranchId,

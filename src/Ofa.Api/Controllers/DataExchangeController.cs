@@ -50,26 +50,46 @@ public sealed class DataExchangeController : ControllerBase
                 var brands = await _db.Brands.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Name, ct);
                 var units = await _db.UnitsOfMeasure.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Code, ct);
                 var taxes = await _db.TaxMasters.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Name, ct);
+                var types = await _db.ItemTypes.AsNoTracking().ToDictionaryAsync(x => x.Id, x => new { x.Name, x.ProfileKind }, ct);
                 var list = await _db.Items.AsNoTracking().OrderBy(x => x.Name).ToListAsync(ct);
-                var rows = list.Select(i => new
+                var rows = list.Select(i =>
                 {
-                    code = i.Code,
-                    name = i.Name,
-                    barcode = i.Barcode,
-                    hsnCode = i.HsnCode,
-                    category = cats.GetValueOrDefault(i.CategoryId, ""),
-                    brand = i.BrandId.HasValue ? brands.GetValueOrDefault(i.BrandId.Value, "") : "",
-                    unit = units.GetValueOrDefault(i.BaseUnitId, ""),
-                    taxSlab = i.TaxMasterId.HasValue ? taxes.GetValueOrDefault(i.TaxMasterId.Value, "") : "",
-                    purchaseRate = i.PurchaseRate,
-                    landingCost = i.LandingCost,
-                    salesRate = i.SalesRate,
-                    wholesaleRate = i.WholesaleRate,
-                    specialRate = i.SpecialRate,
-                    mrp = i.Mrp,
-                    openingStockQty = i.OpeningStockQty,
-                    reorderLevel = i.ReorderLevel,
-                    isActive = i.IsActive
+                    Dictionary<string, string> attrs = new();
+                    if (!string.IsNullOrWhiteSpace(i.ProfileAttributesJson))
+                    {
+                        try { attrs = JsonSerializer.Deserialize<Dictionary<string, string>>(i.ProfileAttributesJson) ?? new(); } catch { }
+                    }
+                    var t = i.ItemTypeId.HasValue ? types.GetValueOrDefault(i.ItemTypeId.Value) : null;
+                    return new
+                    {
+                        code = i.Code,
+                        name = i.Name,
+                        barcode = i.Barcode,
+                        hsnCode = i.HsnCode,
+                        itemType = t?.Name ?? "",
+                        profileKind = t?.ProfileKind ?? "Standard",
+                        category = cats.GetValueOrDefault(i.CategoryId, ""),
+                        brand = i.BrandId.HasValue ? brands.GetValueOrDefault(i.BrandId.Value, "") : "",
+                        unit = units.GetValueOrDefault(i.BaseUnitId, ""),
+                        taxSlab = i.TaxMasterId.HasValue ? taxes.GetValueOrDefault(i.TaxMasterId.Value, "") : "",
+                        purchaseRate = i.PurchaseRate,
+                        landingCost = i.LandingCost,
+                        salesRate = i.SalesRate,
+                        wholesaleRate = i.WholesaleRate,
+                        specialRate = i.SpecialRate,
+                        mrp = i.Mrp,
+                        openingStockQty = i.OpeningStockQty,
+                        reorderLevel = i.ReorderLevel,
+                        modelYear = attrs.GetValueOrDefault("modelYear", ""),
+                        registrationNo = attrs.GetValueOrDefault("registrationNo", ""),
+                        chassisNo = attrs.GetValueOrDefault("chassisNo", ""),
+                        engineNo = attrs.GetValueOrDefault("engineNo", ""),
+                        fuelType = attrs.GetValueOrDefault("fuelType", ""),
+                        storageTemp = attrs.GetValueOrDefault("storageTemp", ""),
+                        scheduleType = attrs.GetValueOrDefault("scheduleType", ""),
+                        composition = attrs.GetValueOrDefault("composition", ""),
+                        isActive = i.IsActive
+                    };
                 }).ToList();
                 return Ok(ApiResponse<object>.Ok(rows));
             }
@@ -512,10 +532,13 @@ public sealed class DataExchangeController : ControllerBase
                 var brands = await _db.Brands.ToListAsync(ct);
                 var units = await _db.UnitsOfMeasure.ToListAsync(ct);
                 var taxes = await _db.TaxMasters.ToListAsync(ct);
+                var types = await _db.ItemTypes.ToListAsync(ct);
                 var defCat = cats.FirstOrDefault()?.Id ?? 1;
                 var defUnit = units.FirstOrDefault()?.Id ?? 1;
                 var defBranch = await _db.Branches.Select(b => b.Id).FirstOrDefaultAsync(ct);
                 if (defBranch == 0) defBranch = 1;
+
+                var profileKeys = new[] { "modelYear", "registrationNo", "chassisNo", "engineNo", "fuelType", "odometerKm", "ownerSerial", "storageTemp", "scheduleType", "composition", "packingSize", "modelNo", "pluCode", "shelfLifeDays" };
 
                 for (var i = 0; i < req.Rows.Count; i++)
                 {
@@ -524,6 +547,19 @@ public sealed class DataExchangeController : ControllerBase
                     var name = Str(r, "name", "Name", "itemName");
                     if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(name))
                     { errors.Add(new(i + 2, "Item Code/SKU and Item Name are required.")); continue; }
+
+                    var typeName = Str(r, "itemType", "ItemType", "profileKind");
+                    var matchedType = string.IsNullOrWhiteSpace(typeName)
+                        ? null
+                        : types.FirstOrDefault(t => t.Name.Equals(typeName, StringComparison.OrdinalIgnoreCase) || t.Code.Equals(typeName, StringComparison.OrdinalIgnoreCase) || t.ProfileKind.Equals(typeName, StringComparison.OrdinalIgnoreCase));
+
+                    var attrs = new Dictionary<string, string>();
+                    foreach (var pk in profileKeys)
+                    {
+                        var val = Str(r, pk);
+                        if (!string.IsNullOrWhiteSpace(val)) attrs[pk] = val;
+                    }
+                    var attrsJson = attrs.Count > 0 ? JsonSerializer.Serialize(attrs) : null;
 
                     var catName = Str(r, "category", "Category");
                     var catId = cats.FirstOrDefault(c => c.Name.Equals(catName, StringComparison.OrdinalIgnoreCase) || c.Code.Equals(catName, StringComparison.OrdinalIgnoreCase))?.Id ?? defCat;
@@ -542,6 +578,7 @@ public sealed class DataExchangeController : ControllerBase
                         : taxes.FirstOrDefault(t => t.Name.Equals(taxName, StringComparison.OrdinalIgnoreCase))?.Id ?? taxes.FirstOrDefault()?.Id;
 
                     var barcode = Str(r, "barcode", "Barcode");
+                    var isMed = matchedType?.ProfileKind is "Medicine" or "Grocery";
                     var existing = await _db.Items.FirstOrDefaultAsync(x => x.Code.ToLower() == code.ToLower(), ct);
                     if (existing is null)
                     {
@@ -554,9 +591,12 @@ public sealed class DataExchangeController : ControllerBase
                             IsAutoBarcode = string.IsNullOrWhiteSpace(barcode),
                             HsnCode = Str(r, "hsnCode", "HsnCode", "hsn"),
                             CategoryId = catId,
+                            ItemTypeId = matchedType?.Id,
                             BrandId = brandId,
                             BaseUnitId = unitId,
                             TaxMasterId = taxId,
+                            TrackBatch = isMed,
+                            TrackExpiry = isMed,
                             PurchaseRate = Dec(r, "purchaseRate", "PurchaseRate"),
                             LandingCost = Dec(r, "landingCost", "LandingCost"),
                             SalesRate = Dec(r, "salesRate", "SalesRate"),
@@ -565,6 +605,7 @@ public sealed class DataExchangeController : ControllerBase
                             Mrp = Dec(r, "mrp", "Mrp", "MRP"),
                             OpeningStockQty = Dec(r, "openingStockQty", "OpeningStockQty", "openingStock"),
                             ReorderLevel = Dec(r, "reorderLevel", "ReorderLevel"),
+                            ProfileAttributesJson = attrsJson,
                             IsActive = Bool(r, true, "isActive", "IsActive")
                         });
                     }
@@ -573,12 +614,14 @@ public sealed class DataExchangeController : ControllerBase
                         existing.Name = name;
                         existing.HsnCode = Str(r, "hsnCode", "HsnCode", "hsn") ?? existing.HsnCode;
                         existing.CategoryId = catId;
+                        existing.ItemTypeId = matchedType?.Id ?? existing.ItemTypeId;
                         existing.BrandId = brandId ?? existing.BrandId;
                         existing.BaseUnitId = unitId;
                         existing.TaxMasterId = taxId ?? existing.TaxMasterId;
                         existing.PurchaseRate = Dec(r, "purchaseRate", "PurchaseRate");
                         existing.SalesRate = Dec(r, "salesRate", "SalesRate");
                         existing.Mrp = Dec(r, "mrp", "Mrp", "MRP");
+                        if (attrsJson is not null) existing.ProfileAttributesJson = attrsJson;
                     }
                     imported++;
                 }
@@ -768,6 +811,24 @@ public sealed class DataExchangeController : ControllerBase
         }
 
         return Ok(ApiResponse<DataImportResult>.Ok(new DataImportResult(req.Rows.Count, imported, errors.Count, errors), $"Imported {imported} of {req.Rows.Count} rows."));
+    }
+
+    [HttpGet("seed-files")]
+    public ActionResult<ApiResponse<object>> ListSeedFiles([FromServices] IWebHostEnvironment env)
+    {
+        var dir = Path.Combine(env.ContentRootPath, "SeedData");
+        if (!Directory.Exists(dir)) return Ok(ApiResponse<object>.Ok(Array.Empty<string>()));
+        var files = Directory.GetFiles(dir, "*.xlsx").Select(Path.GetFileName).OrderBy(x => x).ToList();
+        return Ok(ApiResponse<object>.Ok(files));
+    }
+
+    [HttpGet("seed-files/{fileName}")]
+    public IActionResult DownloadSeedFile(string fileName, [FromServices] IWebHostEnvironment env)
+    {
+        var safeName = Path.GetFileName(fileName);
+        var path = Path.Combine(env.ContentRootPath, "SeedData", safeName);
+        if (!System.IO.File.Exists(path)) return NotFound();
+        return PhysicalFile(path, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", safeName);
     }
 
     private static string? Str(Dictionary<string, JsonElement> row, params string[] keys)

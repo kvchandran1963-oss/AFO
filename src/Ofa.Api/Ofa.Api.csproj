@@ -12,6 +12,9 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="SeedData\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Ofa.Domain\Ofa.Domain.csproj" />
     <ProjectReference Include="..\Ofa.Common\Ofa.Common.csproj" />
     <ProjectReference Include="..\Ofa.Application\Ofa.Application.csproj" />

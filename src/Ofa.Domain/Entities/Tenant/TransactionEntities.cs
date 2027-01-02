@@ -196,6 +196,8 @@ public sealed class SalesInvoiceLine : BaseEntity
     public long? SizeId { get; set; }
     public long? DesignId { get; set; }
     public string? BatchNo { get; set; }
+    public string? SerialOrChassisNo { get; set; }
+    public string? ExtraDetails { get; set; }
     public decimal Quantity { get; set; }
     public decimal FreeQuantity { get; set; }
     public decimal UnitPrice { get; set; }
@@ -279,6 +281,8 @@ public sealed class PurchaseInvoiceLine : BaseEntity
     public long? DesignId { get; set; }
     public string? BatchNo { get; set; }
     public DateOnly? ExpiryDate { get; set; }
+    public string? SerialOrChassisNo { get; set; }
+    public string? ExtraDetails { get; set; }
     public decimal Quantity { get; set; }
     public decimal FreeQuantity { get; set; }
     public decimal PurchaseRate { get; set; }

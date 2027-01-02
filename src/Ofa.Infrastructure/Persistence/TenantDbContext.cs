@@ -138,6 +138,15 @@ public sealed class TenantDbContext : DbContext
     public DbSet<BomOverheadLine> BomOverheadLines => Set<BomOverheadLine>();
     public DbSet<ProductionEntry> ProductionEntries => Set<ProductionEntry>();
 
+    // Small-Scale Clinic & EMR Module
+    public DbSet<ClinicDoctor> ClinicDoctors => Set<ClinicDoctor>();
+    public DbSet<ClinicPatient> ClinicPatients => Set<ClinicPatient>();
+    public DbSet<ClinicAppointment> ClinicAppointments => Set<ClinicAppointment>();
+    public DbSet<ClinicConsultation> ClinicConsultations => Set<ClinicConsultation>();
+    public DbSet<ClinicPrescriptionItem> ClinicPrescriptionItems => Set<ClinicPrescriptionItem>();
+    public DbSet<ClinicTestCatalog> ClinicTestsCatalog => Set<ClinicTestCatalog>();
+    public DbSet<ClinicLabOrder> ClinicLabOrders => Set<ClinicLabOrder>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

@@ -211,6 +211,7 @@ public sealed class ItemType : BaseEntity
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public bool TrackInventory { get; set; } = true;
+    public string ProfileKind { get; set; } = "Standard"; // Standard | Medicine | Vehicle | Electronics | Grocery | Service
     public bool IsActive { get; set; } = true;
 }
 
@@ -353,6 +354,7 @@ public sealed class Item : BranchScopedEntity
     public decimal MaxStockLevel { get; set; }
     public string? WarrantyPeriod { get; set; }
     public string? Description { get; set; }
+    public string? ProfileAttributesJson { get; set; }
     public bool IsActive { get; set; } = true;
 
     /// <summary>
