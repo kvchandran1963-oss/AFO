@@ -314,7 +314,9 @@ public sealed class TenantsController : ControllerBase
         }
 
         await using var tenantDb = new TenantDbContext(dbOptionsBuilder.Options, clock);
+        tenantDb.Database.SetCommandTimeout(180);
         await DatabaseSchemaMigrator.EnsureOrMigrateTenantAsync(tenantDb, ct);
+        tenantDb.ChangeTracker.AutoDetectChangesEnabled = false;
 
         var latestVersion = await _masterDb.SoftwareVersions.Where(v => v.IsCurrent).Select(v => v.Id).FirstOrDefaultAsync(ct);
         if (latestVersion > 0)
@@ -354,7 +356,9 @@ public sealed class TenantsController : ControllerBase
         }
 
         await using var tenantDb = new TenantDbContext(dbOptionsBuilder.Options, clock);
+        tenantDb.Database.SetCommandTimeout(180);
         await DatabaseSchemaMigrator.EnsureOrMigrateTenantAsync(tenantDb, ct);
+        tenantDb.ChangeTracker.AutoDetectChangesEnabled = false;
 
         var branchId = await tenantDb.Branches.Select(b => b.Id).FirstOrDefaultAsync(ct);
         if (branchId == 0) branchId = 1;
@@ -553,5 +557,82 @@ public sealed class TenantsController : ControllerBase
         return Ok(ApiResponse<object>.Ok(
             new { tenant.TenantKey, itemsAdded, custAdded, supAdded },
             $"Seeded demo data for '{tenant.TenantKey}': {itemsAdded} items, {custAdded} customers, {supAdded} suppliers, plus Clinic Doctors & Lab Tests."));
+    }
+
+    public sealed record ApplyRegionPresetRequest(string RegionProfile);
+
+    [HttpPut("{id:long}/region-preset")]
+    public async Task<ActionResult<ApiResponse<object>>> ApplyRegionPreset(
+        long id,
+        [FromBody] ApplyRegionPresetRequest req,
+        [FromServices] IOptions<TenancyOptions> options,
+        [FromServices] IClock clock,
+        CancellationToken ct)
+    {
+        var tenant = await _masterDb.Tenants
+            .Include(t => t.DataStore)
+            .FirstOrDefaultAsync(t => t.Id == id, ct);
+
+        if (tenant?.DataStore is null)
+            return NotFound(ApiResponse<object>.Fail("Tenant or datastore not found.", ErrorCodes.NotFound));
+
+        var profile = string.IsNullOrWhiteSpace(req.RegionProfile) ? "India_GST" : req.RegionProfile.Trim();
+        var (country, currCode, currSym, precision, isGst, taxSys, secLang, zatca) = profile switch
+        {
+            "Gulf_VAT_KSA" => ("SA", "SAR", "SAR", "2", "false", "VAT", "Arabic", "true"),
+            "Gulf_VAT_UAE" => ("AE", "AED", "AED", "2", "false", "VAT", "Arabic", "true"),
+            "Gulf_VAT_OMN" => ("OM", "OMR", "OMR", "3", "false", "VAT", "Arabic", "true"),
+            "Gulf_VAT_BHR" => ("BH", "BHD", "BHD", "3", "false", "VAT", "Arabic", "true"),
+            _ => ("IN", "INR", "₹", "2", "true", "GST", "Malayalam", "false")
+        };
+
+        tenant.CountryCode = country;
+        tenant.CurrencyCode = currCode;
+        tenant.SettingsVersion++;
+
+        var dbOptionsBuilder = new DbContextOptionsBuilder<TenantDbContext>();
+        if (options.Value.UseInMemoryForDevelopment)
+        {
+            dbOptionsBuilder.UseInMemoryDatabase(tenant.DataStore.DatabaseName);
+        }
+        else
+        {
+            var user = AesEncryptionHelper.Decrypt(tenant.DataStore.EncryptedUsername, options.Value.MasterKey);
+            var pass = AesEncryptionHelper.Decrypt(tenant.DataStore.EncryptedPassword, options.Value.MasterKey);
+            var conn = $"Server={tenant.DataStore.Server};Port={tenant.DataStore.Port};Database={tenant.DataStore.DatabaseName};Uid={user};Pwd={pass};SslMode=Preferred;";
+            dbOptionsBuilder.UseMySql(conn, ServerVersion.AutoDetect(conn));
+        }
+
+        await using var tenantDb = new TenantDbContext(dbOptionsBuilder.Options, clock);
+        var updates = new Dictionary<string, string>
+        {
+            ["company.regionProfile"] = profile,
+            ["company.taxSystem"] = taxSys,
+            ["company.taxSystem.isGst"] = isGst,
+            ["company.language.secondary"] = secLang,
+            ["company.currencyCode"] = currCode,
+            ["company.currencySymbol"] = currSym,
+            ["company.roundOffPrecision"] = precision,
+            ["tax.zatcaQrEnabled"] = zatca
+        };
+
+        var existing = await tenantDb.SettingEntries.Where(s => s.BranchId == null && updates.Keys.Contains(s.Key)).ToListAsync(ct);
+        foreach (var kv in updates)
+        {
+            var row = existing.FirstOrDefault(x => x.Key == kv.Key);
+            if (row is null)
+            {
+                tenantDb.SettingEntries.Add(new SettingEntry { Key = kv.Key, ValueJson = kv.Value });
+            }
+            else
+            {
+                row.ValueJson = kv.Value;
+            }
+        }
+
+        await tenantDb.SaveChangesAsync(ct);
+        await _masterDb.SaveChangesAsync(ct);
+
+        return Ok(ApiResponse<object>.Ok(new { tenant.Id, tenant.TenantKey, profile, country, currCode, taxSys, secLang }, $"Applied '{profile}' preset to '{tenant.CompanyName}'."));
     }
 }
