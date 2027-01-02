@@ -67,7 +67,7 @@ public sealed record UpsertItemRequest(
     bool IsActive,
     bool TriggerBranchSync);
 
-public sealed record ItemGodownOpeningInput(long GodownId, decimal OpeningQuantity, decimal UnitCost, decimal Mrp, decimal SalesRate);
+public sealed record ItemGodownOpeningInput(long GodownId, decimal OpeningQuantity, decimal UnitCost, decimal Mrp, decimal SalesRate, string? BatchNo = null, DateOnly? ExpiryDate = null);
 public sealed record ItemQtyPriceSlabInput(string SlabType, decimal MinQuantity, decimal MaxQuantity, decimal Rate, decimal DiscountPercent);
 public sealed record ItemAlternateInput(long AlternateItemId, string MappingType, decimal Quantity, decimal Rate);
 public sealed record ItemMediaInput(string MediaKind, string? Title, string UrlOrData);
@@ -339,7 +339,9 @@ public sealed partial class MastersController : ControllerBase
 
         foreach (var g in req.GodownStocks)
         {
-            var bal = await _db.ItemStockBalances.FirstOrDefaultAsync(b => b.BranchId == item.BranchId && b.GodownId == g.GodownId && b.ItemId == id && b.BatchNo == "OPENING", ct);
+            if (g.GodownId <= 0) continue;
+            var batchNo = string.IsNullOrWhiteSpace(g.BatchNo) ? "OPENING" : g.BatchNo.Trim();
+            var bal = await _db.ItemStockBalances.FirstOrDefaultAsync(b => b.BranchId == item.BranchId && b.GodownId == g.GodownId && b.ItemId == id && b.BatchNo == batchNo, ct);
             if (bal is null)
             {
                 if (g.OpeningQuantity <= 0) continue;
@@ -348,7 +350,8 @@ public sealed partial class MastersController : ControllerBase
                     BranchId = item.BranchId,
                     GodownId = g.GodownId,
                     ItemId = id,
-                    BatchNo = "OPENING",
+                    BatchNo = batchNo,
+                    ExpiryDate = g.ExpiryDate,
                     AvailableQuantity = g.OpeningQuantity,
                     AverageCost = g.UnitCost,
                     BatchMrp = g.Mrp,
@@ -357,6 +360,7 @@ public sealed partial class MastersController : ControllerBase
             }
             else
             {
+                bal.ExpiryDate = g.ExpiryDate;
                 bal.AvailableQuantity = g.OpeningQuantity;
                 bal.AverageCost = g.UnitCost;
                 bal.BatchMrp = g.Mrp;
