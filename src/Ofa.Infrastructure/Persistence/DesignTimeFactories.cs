@@ -87,6 +87,175 @@ public static class DatabaseSchemaMigrator
         {
             await tenantDb.Database.EnsureCreatedAsync(ct);
         }
+
+        await EnsureLatestColumnsAndTablesAsync(tenantDb, ct);
+    }
+
+    private static async Task EnsureLatestColumnsAndTablesAsync(TenantDbContext db, CancellationToken ct)
+    {
+        await EnsureColumnAsync(db, "ItemTypes", "ProfileKind", "varchar(40) NOT NULL DEFAULT 'Standard'", ct);
+        await EnsureColumnAsync(db, "Items", "ProfileAttributesJson", "longtext NULL", ct);
+        await EnsureColumnAsync(db, "SalesInvoiceLines", "SerialOrChassisNo", "varchar(120) NULL", ct);
+        await EnsureColumnAsync(db, "SalesInvoiceLines", "ExtraDetails", "varchar(250) NULL", ct);
+        await EnsureColumnAsync(db, "PurchaseInvoiceLines", "SerialOrChassisNo", "varchar(120) NULL", ct);
+        await EnsureColumnAsync(db, "PurchaseInvoiceLines", "ExtraDetails", "varchar(250) NULL", ct);
+
+        var clinicDdl = new[]
+        {
+            """
+            CREATE TABLE IF NOT EXISTS `ClinicDoctors` (
+              `Id` bigint NOT NULL AUTO_INCREMENT,
+              `Code` varchar(40) NOT NULL,
+              `Name` varchar(150) NOT NULL,
+              `Specialization` varchar(120) NOT NULL,
+              `ConsultationFee` decimal(18,2) NOT NULL DEFAULT 300.00,
+              `Phone` varchar(40) NULL,
+              `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+              `CreatedAtUtc` datetime(6) NOT NULL,
+              `UpdatedAtUtc` datetime(6) NULL,
+              `IsDeleted` tinyint(1) NOT NULL DEFAULT 0,
+              PRIMARY KEY (`Id`)
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS `ClinicPatients` (
+              `Id` bigint NOT NULL AUTO_INCREMENT,
+              `PatientCode` varchar(40) NOT NULL,
+              `Name` varchar(150) NOT NULL,
+              `Phone` varchar(40) NULL,
+              `Gender` varchar(20) NOT NULL,
+              `DateOfBirth` date NULL,
+              `BloodGroup` varchar(16) NULL,
+              `Allergies` varchar(250) NULL,
+              `ChronicConditions` varchar(250) NULL,
+              `EmergencyContact` varchar(120) NULL,
+              `LinkedCustomerId` bigint NULL,
+              `CreatedAtUtc` datetime(6) NOT NULL,
+              `UpdatedAtUtc` datetime(6) NULL,
+              `IsDeleted` tinyint(1) NOT NULL DEFAULT 0,
+              PRIMARY KEY (`Id`)
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS `ClinicAppointments` (
+              `Id` bigint NOT NULL AUTO_INCREMENT,
+              `AppointmentNumber` varchar(40) NOT NULL,
+              `PatientId` bigint NOT NULL,
+              `DoctorId` bigint NOT NULL,
+              `AppointmentDate` date NOT NULL,
+              `SlotTime` varchar(20) NOT NULL,
+              `Status` varchar(30) NOT NULL,
+              `Reason` varchar(250) NULL,
+              `Notes` varchar(500) NULL,
+              `CreatedAtUtc` datetime(6) NOT NULL,
+              `UpdatedAtUtc` datetime(6) NULL,
+              `IsDeleted` tinyint(1) NOT NULL DEFAULT 0,
+              PRIMARY KEY (`Id`)
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS `ClinicConsultations` (
+              `Id` bigint NOT NULL AUTO_INCREMENT,
+              `AppointmentId` bigint NULL,
+              `PatientId` bigint NOT NULL,
+              `DoctorId` bigint NOT NULL,
+              `VisitDate` date NOT NULL,
+              `VitalsJson` longtext NULL,
+              `ChiefComplaint` varchar(500) NULL,
+              `Diagnosis` varchar(500) NULL,
+              `DoctorNotes` longtext NULL,
+              `FollowUpDate` date NULL,
+              `BilledInvoiceId` bigint NULL,
+              `CreatedAtUtc` datetime(6) NOT NULL,
+              `UpdatedAtUtc` datetime(6) NULL,
+              `IsDeleted` tinyint(1) NOT NULL DEFAULT 0,
+              PRIMARY KEY (`Id`)
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS `ClinicPrescriptionItems` (
+              `Id` bigint NOT NULL AUTO_INCREMENT,
+              `ConsultationId` bigint NOT NULL,
+              `ItemId` bigint NULL,
+              `MedicineName` varchar(180) NOT NULL,
+              `Dosage` varchar(80) NULL,
+              `Frequency` varchar(40) NOT NULL,
+              `DurationDays` int NOT NULL DEFAULT 5,
+              `Quantity` decimal(18,3) NOT NULL DEFAULT 1.000,
+              `Instructions` varchar(250) NULL,
+              `CreatedAtUtc` datetime(6) NOT NULL,
+              `UpdatedAtUtc` datetime(6) NULL,
+              `IsDeleted` tinyint(1) NOT NULL DEFAULT 0,
+              PRIMARY KEY (`Id`)
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS `ClinicTestsCatalog` (
+              `Id` bigint NOT NULL AUTO_INCREMENT,
+              `Code` varchar(40) NOT NULL,
+              `Name` varchar(150) NOT NULL,
+              `Category` varchar(60) NOT NULL,
+              `SampleType` varchar(60) NOT NULL,
+              `NormalRange` varchar(120) NULL,
+              `Unit` varchar(40) NULL,
+              `Price` decimal(18,2) NOT NULL DEFAULT 0.00,
+              `LinkedItemId` bigint NULL,
+              `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+              `CreatedAtUtc` datetime(6) NOT NULL,
+              `UpdatedAtUtc` datetime(6) NULL,
+              `IsDeleted` tinyint(1) NOT NULL DEFAULT 0,
+              PRIMARY KEY (`Id`)
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS `ClinicLabOrders` (
+              `Id` bigint NOT NULL AUTO_INCREMENT,
+              `ConsultationId` bigint NOT NULL,
+              `PatientId` bigint NOT NULL,
+              `TestCatalogId` bigint NOT NULL,
+              `TestName` varchar(150) NOT NULL,
+              `Status` varchar(30) NOT NULL,
+              `ResultValue` varchar(150) NULL,
+              `ResultFlag` varchar(20) NOT NULL,
+              `TechnicianRemarks` varchar(300) NULL,
+              `TestedAtUtc` datetime(6) NULL,
+              `CreatedAtUtc` datetime(6) NOT NULL,
+              `UpdatedAtUtc` datetime(6) NULL,
+              `IsDeleted` tinyint(1) NOT NULL DEFAULT 0,
+              PRIMARY KEY (`Id`)
+            );
+            """
+        };
+
+        foreach (var sql in clinicDdl)
+        {
+            await db.Database.ExecuteSqlRawAsync(sql, ct);
+        }
+    }
+
+    private static async Task EnsureColumnAsync(DbContext db, string tableName, string columnName, string columnDef, CancellationToken ct)
+    {
+        var conn = db.Database.GetDbConnection();
+        var shouldClose = conn.State != System.Data.ConnectionState.Open;
+        if (shouldClose) await conn.OpenAsync(ct);
+        long exists = 0;
+        try
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = '{tableName.ToLowerInvariant()}' AND LOWER(COLUMN_NAME) = '{columnName.ToLowerInvariant()}'";
+            exists = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
+        }
+        finally
+        {
+            if (shouldClose) await conn.CloseAsync();
+        }
+
+        if (exists == 0)
+        {
+#pragma warning disable EF1002
+            await db.Database.ExecuteSqlRawAsync($"ALTER TABLE `{tableName}` ADD COLUMN `{columnName}` {columnDef};", ct);
+#pragma warning restore EF1002
+        }
     }
 
     private static async Task BaselinePreExistingDbIfNeededAsync(
